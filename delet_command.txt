@@ -1,0 +1,39 @@
+```powershell
+Set-Content -Path .\backend\data\users.json -Value "[]"
+Set-Content -Path .\backend\data\reports.json -Value "[]"
+```
+
+ولو عندك ملف alerts أو sessions:
+
+```powershell
+Set-Content -Path .\backend\data\alerts.json -Value "[]"
+Set-Content -Path .\backend\data\sessions.json -Value "[]"
+```
+
+## للتأكد
+
+```powershell
+Get-Content .\backend\data\users.json
+Get-Content .\backend\data\reports.json
+```
+
+لازم يطلع:
+
+```json
+[]
+```
+
+## بعدها شغلي المشروع
+
+Backend:
+
+```powershell
+cd backend
+npm run dev
+```
+
+Frontend بنافذة ثانية:
+
+```powershell
+cd frontend
+npm run dev

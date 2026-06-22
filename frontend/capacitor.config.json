@@ -1,0 +1,9 @@
+{
+  "appId": "com.ecosense.ai",
+  "appName": "EcoSenseAI",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}

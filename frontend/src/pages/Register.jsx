@@ -37,21 +37,29 @@ function Register() {
 
     try {
       setLoading(true);
+      setErrorMessage("");
 
       const res = await API.post("/auth/register", {
-        fullName: formData.fullName,
-        email: formData.email,
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim().toLowerCase(),
         password: formData.password,
       });
 
       localStorage.setItem("token", res.data.token);
-      localStorage.setItem("currentUser", JSON.stringify(res.data.user));
+      localStorage.setItem(
+        "currentUser",
+        JSON.stringify(res.data.user)
+      );
       localStorage.setItem("isLoggedIn", "true");
 
       navigate("/dashboard");
     } catch (error) {
+      console.error("Registration error:", error);
+
       setErrorMessage(
-        error.response?.data?.message || t("registrationFailed")
+        error.response?.data?.message ||
+          error.response?.data?.error ||
+          t("registrationFailed")
       );
     } finally {
       setLoading(false);
@@ -70,6 +78,7 @@ function Register() {
             <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center">
               <Leaf size={28} />
             </div>
+
             <div>
               <h1 className="text-4xl font-bold">Eco-Sense AI</h1>
               <p className="text-white/80 mt-1">{t("aiPlatform")}</p>
@@ -86,7 +95,10 @@ function Register() {
         </div>
 
         <div className="rounded-3xl border border-white/15 bg-white/10 backdrop-blur-sm p-6 mt-10">
-          <h3 className="text-xl font-semibold mb-3">{t("joinPlatform")}</h3>
+          <h3 className="text-xl font-semibold mb-3">
+            {t("joinPlatform")}
+          </h3>
+
           <p className="text-white/85 leading-7">
             {t("joinPlatformText")}
           </p>
@@ -103,6 +115,7 @@ function Register() {
             <h2 className="text-4xl font-bold text-slate-800">
               {t("createAccount")}
             </h2>
+
             <p className="text-slate-500 mt-3 text-lg">
               {t("registerToStart")}
             </p>
@@ -123,8 +136,10 @@ function Register() {
               >
                 {t("fullNameLabel")}
               </label>
+
               <div className="flex items-center gap-3 border border-slate-300 rounded-2xl px-4 py-3 focus-within:ring-2 focus-within:ring-teal-500">
                 <User className="text-slate-400" size={18} />
+
                 <input
                   type="text"
                   name="fullName"
@@ -132,6 +147,8 @@ function Register() {
                   value={formData.fullName}
                   onChange={handleChange}
                   className="w-full outline-none bg-transparent"
+                  autoComplete="name"
+                  required
                 />
               </div>
             </div>
@@ -144,8 +161,10 @@ function Register() {
               >
                 {t("emailAddressLabel")}
               </label>
+
               <div className="flex items-center gap-3 border border-slate-300 rounded-2xl px-4 py-3 focus-within:ring-2 focus-within:ring-teal-500">
                 <Mail className="text-slate-400" size={18} />
+
                 <input
                   type="email"
                   name="email"
@@ -153,6 +172,8 @@ function Register() {
                   value={formData.email}
                   onChange={handleChange}
                   className="w-full outline-none bg-transparent"
+                  autoComplete="email"
+                  required
                 />
               </div>
             </div>
@@ -165,8 +186,10 @@ function Register() {
               >
                 {t("password")}
               </label>
+
               <div className="flex items-center gap-3 border border-slate-300 rounded-2xl px-4 py-3 focus-within:ring-2 focus-within:ring-teal-500">
                 <Lock className="text-slate-400" size={18} />
+
                 <input
                   type="password"
                   name="password"
@@ -174,6 +197,9 @@ function Register() {
                   value={formData.password}
                   onChange={handleChange}
                   className="w-full outline-none bg-transparent"
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
                 />
               </div>
             </div>
@@ -181,7 +207,7 @@ function Register() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-3.5 rounded-2xl transition disabled:opacity-60"
+              className="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-3.5 rounded-2xl transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? t("creatingAccount") : t("createAccount")}
             </button>

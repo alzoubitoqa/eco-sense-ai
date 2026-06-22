@@ -1,0 +1,63 @@
+# 🚀 أوامر التشغيل للمشروع
+
+## تشغيل Backend
+
+ادخلي:
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+لازم يظهر:
+
+```text
+Server running on port 5000
+```
+
+---
+
+## تشغيل Frontend
+
+نافذة ثانية:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+غالبًا:
+
+```text
+http://localhost:5173
+```
+
+---
+
+## بناء نسخة إنتاجية
+
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## تحديث Android
+
+بعد أي تعديل:
+
+```bash
+cd frontend
+
+npm run build
+npx cap copy android
+npx cap sync android
+npx cap open android
+```
+
+---
+
+
