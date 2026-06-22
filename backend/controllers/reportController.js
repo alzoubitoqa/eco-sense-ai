@@ -1,16 +1,13 @@
-import path from "path";
-import { fileURLToPath } from "url";
-import { readJsonFile, writeJsonFile } from "../utils/fileHelpers.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const reportsFilePath = path.join(__dirname, "../data/reports.json");
-const usersFilePath = path.join(__dirname, "../data/users.json");
+import Report from "../models/Report.js";
+import User from "../models/User.js";
 
 export const createReport = async (req, res) => {
   try {
-    const { issue, location, description, image } = req.body;
+    let { issue, location, description, image } = req.body;
+
+    issue = issue?.trim();
+    location = location?.trim();
+    description = description?.trim();
 
     if (!issue || !location || !description) {
       return res.status(400).json({
@@ -18,48 +15,50 @@ export const createReport = async (req, res) => {
       });
     }
 
-    const reports = await readJsonFile(reportsFilePath);
-    const users = await readJsonFile(usersFilePath);
+    const currentUser = await User.findById(req.user.id);
 
-    const currentUser = users.find((u) => u.id === req.user.id);
+    if (!currentUser) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
 
-    const newReport = {
-      id: Date.now().toString(),
+    const newReport = await Report.create({
       issue,
       location,
       description,
       image: image || null,
       status: "Pending",
-      userId: req.user.id,
-      userName: currentUser?.fullName || "User",
-      createdAt: new Date().toISOString(),
-    };
+      userId: currentUser._id,
+      userName: currentUser.fullName,
+    });
 
-    reports.push(newReport);
-    await writeJsonFile(reportsFilePath, reports);
+    currentUser.points = (currentUser.points || 0) + 20;
 
-    if (currentUser) {
-      currentUser.points = (currentUser.points || 0) + 20;
+    currentUser.activity.unshift({
+      action: `Submitted report: ${issue}`,
+      points: 20,
+      date: new Date(),
+    });
 
-      if (!Array.isArray(currentUser.activity)) {
-        currentUser.activity = [];
-      }
-
-      currentUser.activity.unshift({
-        action: `Submitted report: ${issue}`,
-        points: 20,
-        date: new Date().toISOString(),
-      });
-
-      await writeJsonFile(usersFilePath, users);
-    }
+    await currentUser.save();
 
     return res.status(201).json({
       message: "Report submitted successfully",
       report: newReport,
+      points: currentUser.points,
     });
   } catch (error) {
     console.error("CREATE REPORT ERROR:", error);
+
+    if (error.name === "ValidationError") {
+      const firstError = Object.values(error.errors)[0];
+
+      return res.status(400).json({
+        message: firstError?.message || "Invalid report data",
+      });
+    }
+
     return res.status(500).json({
       message: "Failed to create report",
     });
@@ -68,13 +67,18 @@ export const createReport = async (req, res) => {
 
 export const getMyReports = async (req, res) => {
   try {
-    const reports = await readJsonFile(reportsFilePath);
+    const reports = await Report.find({
+      userId: req.user.id,
+    }).sort({
+      createdAt: -1,
+    });
 
-    const userReports = reports.filter((r) => r.userId === req.user.id);
-
-    return res.json({ reports: userReports });
+    return res.json({
+      reports,
+    });
   } catch (error) {
     console.error("GET MY REPORTS ERROR:", error);
+
     return res.status(500).json({
       message: "Error fetching reports",
     });
@@ -83,10 +87,18 @@ export const getMyReports = async (req, res) => {
 
 export const getAllReports = async (req, res) => {
   try {
-    const reports = await readJsonFile(reportsFilePath);
-    return res.json({ reports });
+    const reports = await Report.find()
+      .populate("userId", "fullName email role")
+      .sort({
+        createdAt: -1,
+      });
+
+    return res.json({
+      reports,
+    });
   } catch (error) {
     console.error("GET ALL REPORTS ERROR:", error);
+
     return res.status(500).json({
       message: "Error fetching all reports",
     });
@@ -106,26 +118,36 @@ export const updateReportStatus = async (req, res) => {
       });
     }
 
-    const reports = await readJsonFile(reportsFilePath);
-    const reportIndex = reports.findIndex((report) => report.id === id);
+    const report = await Report.findByIdAndUpdate(
+      id,
+      {
+        status,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
-    if (reportIndex === -1) {
+    if (!report) {
       return res.status(404).json({
         message: "Report not found",
       });
     }
 
-    reports[reportIndex].status = status;
-    reports[reportIndex].updatedAt = new Date().toISOString();
-
-    await writeJsonFile(reportsFilePath, reports);
-
     return res.json({
       message: "Report status updated successfully",
-      report: reports[reportIndex],
+      report,
     });
   } catch (error) {
     console.error("UPDATE REPORT STATUS ERROR:", error);
+
+    if (error.name === "CastError") {
+      return res.status(400).json({
+        message: "Invalid report ID",
+      });
+    }
+
     return res.status(500).json({
       message: "Failed to update report status",
     });

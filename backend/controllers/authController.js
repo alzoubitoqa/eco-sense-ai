@@ -1,102 +1,128 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import path from "path";
-import { fileURLToPath } from "url";
-import { readJsonFile, writeJsonFile } from "../utils/fileHelpers.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const usersFilePath = path.join(__dirname, "../data/users.json");
+import User from "../models/User.js";
 
 const generateToken = (user) => {
   return jwt.sign(
     {
-      id: user.id,
+      id: user._id.toString(),
       email: user.email,
       fullName: user.fullName,
       role: user.role,
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    {
+      expiresIn: "7d",
+    }
   );
+};
+
+const formatUser = (user) => {
+  return {
+    id: user._id.toString(),
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role,
+    points: user.points || 0,
+    activity: user.activity || [],
+    createdAt: user.createdAt,
+  };
 };
 
 export const registerUser = async (req, res) => {
   try {
-    const { fullName, email, password } = req.body;
+    let { fullName, email, password } = req.body;
+
+    fullName = fullName?.trim();
+    email = email?.trim().toLowerCase();
 
     if (!fullName || !email || !password) {
-      return res.status(400).json({ message: "Please fill in all fields" });
+      return res.status(400).json({
+        message: "Please fill in all fields",
+      });
     }
 
-    const users = await readJsonFile(usersFilePath);
+    if (password.length < 6) {
+      return res.status(400).json({
+        message: "Password must be at least 6 characters",
+      });
+    }
 
-    const existingUser = users.find(
-      (user) => user.email?.toLowerCase() === email.toLowerCase()
-    );
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
-      return res.status(400).json({ message: "Email already registered" });
+      return res.status(400).json({
+        message: "Email already registered",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const newUser = {
-      id: Date.now().toString(),
+    const newUser = await User.create({
       fullName,
       email,
       password: hashedPassword,
       role: "user",
       points: 0,
       activity: [],
-      createdAt: new Date().toISOString(),
-    };
-
-    users.push(newUser);
-    await writeJsonFile(usersFilePath, users);
+    });
 
     const token = generateToken(newUser);
 
     return res.status(201).json({
       message: "Account created successfully",
       token,
-      user: {
-        id: newUser.id,
-        fullName: newUser.fullName,
-        email: newUser.email,
-        role: newUser.role,
-        points: newUser.points,
-        activity: newUser.activity,
-      },
+      user: formatUser(newUser),
     });
   } catch (error) {
     console.error("REGISTER ERROR:", error);
-    return res.status(500).json({ message: "Server error during registration" });
+
+    if (error.code === 11000) {
+      return res.status(400).json({
+        message: "Email already registered",
+      });
+    }
+
+    if (error.name === "ValidationError") {
+      const firstError = Object.values(error.errors)[0];
+
+      return res.status(400).json({
+        message: firstError?.message || "Invalid registration data",
+      });
+    }
+
+    return res.status(500).json({
+      message: "Server error during registration",
+    });
   }
 };
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    let { email, password } = req.body;
+
+    email = email?.trim().toLowerCase();
 
     if (!email || !password) {
-      return res.status(400).json({ message: "Please enter email and password" });
+      return res.status(400).json({
+        message: "Please enter email and password",
+      });
     }
 
-    const users = await readJsonFile(usersFilePath);
-
-    const user = users.find(
-      (item) => item.email?.toLowerCase() === email.toLowerCase()
-    );
+    const user = await User.findOne({ email }).select("+password");
 
     if (!user) {
-      return res.status(400).json({ message: "Invalid email or password" });
+      return res.status(400).json({
+        message: "Invalid email or password",
+      });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
-      return res.status(400).json({ message: "Invalid email or password" });
+      return res.status(400).json({
+        message: "Invalid email or password",
+      });
     }
 
     const token = generateToken(user);
@@ -104,44 +130,35 @@ export const loginUser = async (req, res) => {
     return res.json({
       message: "Login successful",
       token,
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        points: user.points || 0,
-        activity: user.activity || [],
-      },
+      user: formatUser(user),
     });
   } catch (error) {
     console.error("LOGIN ERROR:", error);
-    return res.status(500).json({ message: "Server error during login" });
+
+    return res.status(500).json({
+      message: "Server error during login",
+    });
   }
 };
 
 export const getCurrentUser = async (req, res) => {
   try {
-    const users = await readJsonFile(usersFilePath);
-
-    const user = users.find((item) => item.id === req.user.id);
+    const user = await User.findById(req.user.id);
 
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({
+        message: "User not found",
+      });
     }
 
     return res.json({
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        points: user.points || 0,
-        activity: user.activity || [],
-        createdAt: user.createdAt,
-      },
+      user: formatUser(user),
     });
   } catch (error) {
     console.error("GET CURRENT USER ERROR:", error);
-    return res.status(500).json({ message: "Server error fetching profile" });
+
+    return res.status(500).json({
+      message: "Server error fetching profile",
+    });
   }
 };

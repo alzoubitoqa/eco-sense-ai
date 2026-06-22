@@ -1,32 +1,65 @@
-import path from "path";
-import { fileURLToPath } from "url";
-import { readJsonFile } from "../utils/fileHelpers.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const reportsFilePath = path.join(__dirname, "../data/reports.json");
-const usersFilePath = path.join(__dirname, "../data/users.json");
+import Report from "../models/Report.js";
+import User from "../models/User.js";
 
 const buildWeeklyTrend = (reportsCount) => {
   const baseWater = 90 + reportsCount * 5;
   const baseElectricity = 30 + reportsCount * 4;
 
   return [
-    { name: "Mon", water: baseWater, electricity: baseElectricity },
-    { name: "Tue", water: baseWater + 10, electricity: baseElectricity + 6 },
-    { name: "Wed", water: baseWater - 6, electricity: baseElectricity + 3 },
-    { name: "Thu", water: baseWater + 22, electricity: baseElectricity + 12 },
-    { name: "Fri", water: baseWater + 8, electricity: baseElectricity + 8 },
-    { name: "Sat", water: baseWater + 5, electricity: baseElectricity + 5 },
-    { name: "Sun", water: baseWater + 15, electricity: baseElectricity + 10 },
+    {
+      name: "Mon",
+      water: baseWater,
+      electricity: baseElectricity,
+    },
+    {
+      name: "Tue",
+      water: baseWater + 10,
+      electricity: baseElectricity + 6,
+    },
+    {
+      name: "Wed",
+      water: baseWater - 6,
+      electricity: baseElectricity + 3,
+    },
+    {
+      name: "Thu",
+      water: baseWater + 22,
+      electricity: baseElectricity + 12,
+    },
+    {
+      name: "Fri",
+      water: baseWater + 8,
+      electricity: baseElectricity + 8,
+    },
+    {
+      name: "Sat",
+      water: baseWater + 5,
+      electricity: baseElectricity + 5,
+    },
+    {
+      name: "Sun",
+      water: baseWater + 15,
+      electricity: baseElectricity + 10,
+    },
   ];
 };
 
-const calculateRiskScore = (waterUsage, electricityUsage, reportsCount) => {
+const calculateRiskScore = (
+  waterUsage,
+  electricityUsage,
+  reportsCount
+) => {
   const waterScore = Math.min((waterUsage / 150) * 100, 100);
-  const electricityScore = Math.min((electricityUsage / 60) * 100, 100);
-  const reportScore = Math.min((reportsCount / 5) * 100, 100);
+
+  const electricityScore = Math.min(
+    (electricityUsage / 60) * 100,
+    100
+  );
+
+  const reportScore = Math.min(
+    (reportsCount / 5) * 100,
+    100
+  );
 
   const weightedScore =
     waterScore * 0.5 +
@@ -34,8 +67,12 @@ const calculateRiskScore = (waterUsage, electricityUsage, reportsCount) => {
     reportScore * 0.2;
 
   let level = "Low";
-  if (weightedScore >= 70) level = "High";
-  else if (weightedScore >= 40) level = "Medium";
+
+  if (weightedScore >= 70) {
+    level = "High";
+  } else if (weightedScore >= 40) {
+    level = "Medium";
+  }
 
   return {
     score: Math.round(weightedScore),
@@ -48,8 +85,12 @@ const buildImpactMetrics = (reportsCount, points) => {
   const citizenContribution = Math.min(points * 2, 100);
 
   let reportsImpact = "Low";
-  if (reportsCount >= 4) reportsImpact = "High";
-  else if (reportsCount >= 2) reportsImpact = "Medium";
+
+  if (reportsCount >= 4) {
+    reportsImpact = "High";
+  } else if (reportsCount >= 2) {
+    reportsImpact = "Medium";
+  }
 
   return {
     estimatedWaterSaved,
@@ -58,7 +99,12 @@ const buildImpactMetrics = (reportsCount, points) => {
   };
 };
 
-const generateSmartAlerts = (reports, waterUsage, electricityUsage, riskLevel) => {
+const generateSmartAlerts = (
+  reports,
+  waterUsage,
+  electricityUsage,
+  riskLevel
+) => {
   const smartAlerts = [];
 
   if (waterUsage >= 120) {
@@ -119,7 +165,12 @@ const generateSmartAlerts = (reports, waterUsage, electricityUsage, riskLevel) =
   return smartAlerts;
 };
 
-const generateRecommendations = (reports, waterUsage, electricityUsage, riskLevel) => {
+const generateRecommendations = (
+  reports,
+  waterUsage,
+  electricityUsage,
+  riskLevel
+) => {
   const recommendations = [];
 
   if (waterUsage >= 120) {
@@ -175,7 +226,12 @@ const generateRecommendations = (reports, waterUsage, electricityUsage, riskLeve
   return recommendations;
 };
 
-const buildSystemSummary = (alertsCount, reportsCount, points, riskLevel) => {
+const buildSystemSummary = (
+  alertsCount,
+  reportsCount,
+  points,
+  riskLevel
+) => {
   if (riskLevel === "High") {
     return {
       status: "Needs Attention",
@@ -204,21 +260,38 @@ const buildSystemSummary = (alertsCount, reportsCount, points, riskLevel) => {
     status: "Stable",
     description:
       "The monitoring environment is currently stable with no major abnormal patterns.",
-    };
+  };
 };
 
 export const getDashboardData = async (req, res) => {
   try {
-    const reports = await readJsonFile(reportsFilePath);
-    const users = await readJsonFile(usersFilePath);
+    const [userReports, currentUser] = await Promise.all([
+      Report.find({
+        userId: req.user.id,
+      }).sort({
+        createdAt: -1,
+      }),
 
-    const userReports = reports.filter((report) => report.userId === req.user.id);
-    const currentUser = users.find((user) => user.id === req.user.id);
+      User.findById(req.user.id),
+    ]);
 
-    const points = currentUser?.points || 0;
-    const waterUsage = 100 + userReports.length * 10;
-    const electricityUsage = 40 + userReports.length * 5;
-    const trend = buildWeeklyTrend(userReports.length);
+    if (!currentUser) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    const points = currentUser.points || 0;
+
+    const waterUsage =
+      100 + userReports.length * 10;
+
+    const electricityUsage =
+      40 + userReports.length * 5;
+
+    const trend = buildWeeklyTrend(
+      userReports.length
+    );
 
     const risk = calculateRiskScore(
       waterUsage,
@@ -240,7 +313,10 @@ export const getDashboardData = async (req, res) => {
       risk.level
     );
 
-    const impactMetrics = buildImpactMetrics(userReports.length, points);
+    const impactMetrics = buildImpactMetrics(
+      userReports.length,
+      points
+    );
 
     const systemSummary = buildSystemSummary(
       smartAlerts.length,
@@ -249,9 +325,7 @@ export const getDashboardData = async (req, res) => {
       risk.level
     );
 
-    const recentReports = [...userReports]
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 3);
+    const recentReports = userReports.slice(0, 3);
 
     return res.json({
       water: waterUsage,
@@ -269,6 +343,9 @@ export const getDashboardData = async (req, res) => {
     });
   } catch (error) {
     console.error("DASHBOARD ERROR:", error);
-    return res.status(500).json({ message: "Error loading dashboard data" });
+
+    return res.status(500).json({
+      message: "Error loading dashboard data",
+    });
   }
 };
